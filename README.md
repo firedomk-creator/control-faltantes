@@ -1,26 +1,25 @@
-# Control de Faltantes — Artículos con Cruz (OCR automático)
+# Control de Faltantes — Artículos con Cruz (OCR por zonas)
 
-Aplicación web lista para usar en el celular o computadora que:
+Aplicación web móvil lista para abrir e instalar en el celular:
+**https://firedomk-creator.github.io/control-faltantes/**
 
-1. Permite **tomar una foto** con la cámara o subir imágenes de remitos / notas de pedido.
-2. Ejecuta **OCR automático en español** en el propio navegador (`Tesseract.js v5`, sin subir fotos a ningún servidor externo).
-3. Detecta el **cliente en negrita en la parte superior izquierda** midiendo grosor de trazo, altura y posición.
-4. Detecta líneas con **cruz al final (`X`, `✕`, `✗`, `+`, lápiz rojo/azul)** combinando lectura OCR y análisis geométrico de píxeles.
-5. **Consolida automáticamente** artículos repetidos entre distintos clientes:
-   - **Suma la cantidad total** cuando otro cliente también pide el mismo artículo con cruz.
-   - **Agrega el nombre de cada cliente** que tuvo cruz en ese artículo.
-6. Exporta una planilla **Excel (`.xlsx`)** con dos hojas:
-   - `Artículos con cruz`: resumen consolidado con título **"ARTÍCULOS CON CRUZ O NO ENCONTRADO"** y fórmula `SUM` en el total.
-   - `Detalle por pedido`: registro línea por línea de cada documento escaneado.
+## Zonas configuradas según tu pedido de referencia
 
-## Cómo abrirla
+| Color | Campo | Ubicación |
+|---|---|---|
+| Amarillo | **Cliente** | Parte superior izquierda (arriba del CUIT) |
+| Azul | **Vendedor** | Parte superior central (arriba de condición fiscal) |
+| Verde | **N.º de Pedido** | Esquina superior derecha |
+| Rojo | **Área de cruces** | Columnas derechas (`Real` / `Stock` / `Ubicación`) |
 
-Abre el archivo `index.html` directamente en Chrome, Edge o Safari (requiere conexión a internet la primera vez para descargar el modelo OCR en español de Tesseract.js y SheetJS).
+Además lee automáticamente:
+- **Fecha** del pedido en la franja superior central (`dd/mm/aaaa`).
+- **Código**, **Descripción multilínea** (une automáticamente descripciones de 2 o 3 renglones) y **Cantidad** decimal.
 
-Para usar la cámara en dispositivos móviles sin restricciones HTTPS, puedes servir la carpeta localmente:
+## Consolidación y Excel (`.xlsx`)
 
-```bash
-python3 -m http.server 8080
-```
+Cada artículo con cruz en el área roja transfiere **Cliente, Vendedor y N.º de Pedido**, y si otro cliente también tiene cruz en el mismo artículo (por **Código** o descripción), **suma automáticamente la cantidad total** y **agrega el nombre del cliente, pedido y vendedor**.
 
-Luego abre la dirección en tu navegador o publícala en GitHub Pages / Netlify.
+Exporta un archivo Excel `.xlsx` con dos hojas:
+1. **`Artículos con cruz`** — resumen consolidado bajo el título **ARTÍCULOS CON CRUZ O NO ENCONTRADO** con fórmula `SUM`.
+2. **`Detalle por pedido`** — auditoría completa con `Fecha`, `N.º de Pedido`, `Cliente`, `Vendedor`, `Código`, `Artículo` y `Cantidad`.
