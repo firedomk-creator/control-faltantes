@@ -1,6 +1,6 @@
 /**
- * Exportador Excel (.xlsx) para "Artículos con cruz o no encontrado".
- * Utiliza SheetJS (window.XLSX) si está disponible y ofrece respaldo CSV UTF-8 con BOM.
+ * Exportador Excel (.xlsx) con los campos del pedido de referencia:
+ * Cliente (amarillo), Vendedor (azul), N.º de Pedido (verde), Código, Artículo y Cantidad.
  */
 (function (global) {
   'use strict';
@@ -15,23 +15,40 @@
 
       const summaryData = [
         ['ARTÍCULOS CON CRUZ O NO ENCONTRADO'],
-        [`Fecha: ${new Date().toLocaleString('es-AR')}  |  Artículos únicos: ${consolidatedRows.length}  |  Cantidad total: ${totalUnits}  |  Clientes: ${uniqueClients}`],
+        [`Generado: ${new Date().toLocaleString('es-AR')}  |  Artículos únicos: ${consolidatedRows.length}  |  Cantidad total: ${totalUnits}  |  Clientes: ${uniqueClients}`],
         [],
-        ['N.º', 'Artículo', 'Cantidad Total', 'Clientes con cruz', 'Cant. Clientes', 'Desglose por Cliente', 'Estado'],
+        [
+          'N.º',
+          'Código',
+          'Artículo',
+          'Cantidad Total',
+          'Clientes con cruz',
+          'N.º de Pedido(s)',
+          'Vendedor(es)',
+          'Cant. Clientes',
+          'Desglose por Cliente / Pedido',
+          'Estado',
+        ],
         ...consolidatedRows.map((r, i) => [
           i + 1,
+          r.code || '',
           r.displayName,
           r.totalQty,
           r.clientsCsv,
+          r.ordersCsv,
+          r.sellersCsv,
           r.clientCount,
           r.clientBreakdown,
           'Con cruz / No encontrado',
         ]),
         [
           '',
+          '',
           `TOTAL GENERAL (${consolidatedRows.length} artículos)`,
-          { f: consolidatedRows.length ? `SUM(C5:C${consolidatedRows.length + 4})` : '0', t: 'n', v: totalUnits },
+          { f: consolidatedRows.length ? `SUM(D5:D${consolidatedRows.length + 4})` : '0', t: 'n', v: totalUnits },
           `Clientes únicos: ${uniqueClients}`,
+          '',
+          '',
           '',
           '',
           '',
@@ -40,27 +57,38 @@
 
       const ws1 = global.XLSX.utils.aoa_to_sheet(summaryData);
       ws1['!cols'] = [
-        { wch: 7 }, { wch: 38 }, { wch: 15 }, { wch: 42 }, { wch: 14 }, { wch: 42 }, { wch: 24 },
+        { wch: 6 },
+        { wch: 12 },
+        { wch: 44 },
+        { wch: 15 },
+        { wch: 36 },
+        { wch: 24 },
+        { wch: 26 },
+        { wch: 14 },
+        { wch: 46 },
+        { wch: 24 },
       ];
       ws1['!merges'] = [
-        { s: { r: 0, c: 0 }, e: { r: 0, c: 6 } },
-        { s: { r: 1, c: 0 }, e: { r: 1, c: 6 } },
+        { s: { r: 0, c: 0 }, e: { r: 0, c: 9 } },
+        { s: { r: 1, c: 0 }, e: { r: 1, c: 9 } },
       ];
       global.XLSX.utils.book_append_sheet(wb, ws1, 'Artículos con cruz');
 
       const detailData = [
         ['DETALLE POR PEDIDO — ARTÍCULOS CON CRUZ O NO ENCONTRADO'],
         [],
-        ['Fecha', 'Pedido / Documento', 'Cliente (Negrita Sup. Izq.)', 'Artículo', 'Cantidad', 'Marca'],
+        ['Fecha', 'N.º de Pedido (Verde)', 'Cliente (Amarillo)', 'Vendedor (Azul)', 'Código', 'Artículo', 'Cantidad', 'Marca'],
       ];
       for (const doc of documents) {
         for (const line of doc.lines || []) {
-          if (!line.hasCross || !line.text) continue;
+          if (!line.hasCross || (!line.text && !line.code)) continue;
           detailData.push([
             doc.date || '',
-            doc.docLabel || '',
+            doc.orderNumber || '',
             doc.clientName || 'Sin cliente',
-            line.text,
+            doc.sellerName || '',
+            line.code || '',
+            line.text || '',
             Number(line.qty) || 1,
             'Con cruz / No encontrado',
           ]);
@@ -68,9 +96,16 @@
       }
       const ws2 = global.XLSX.utils.aoa_to_sheet(detailData);
       ws2['!cols'] = [
-        { wch: 13 }, { wch: 22 }, { wch: 30 }, { wch: 36 }, { wch: 12 }, { wch: 24 },
+        { wch: 13 },
+        { wch: 20 },
+        { wch: 30 },
+        { wch: 24 },
+        { wch: 12 },
+        { wch: 44 },
+        { wch: 12 },
+        { wch: 24 },
       ];
-      ws2['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 5 } }];
+      ws2['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 7 } }];
       global.XLSX.utils.book_append_sheet(wb, ws2, 'Detalle por pedido');
 
       global.XLSX.writeFile(wb, `articulos_con_cruz_${today}.xlsx`);
@@ -81,9 +116,9 @@
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const csvLines = [
       'ARTÍCULOS CON CRUZ O NO ENCONTRADO',
-      ['N.º', 'Artículo', 'Cantidad Total', 'Clientes con cruz', 'Cant. Clientes', 'Desglose por Cliente', 'Estado'].map(esc).join(';'),
+      ['N.º', 'Código', 'Artículo', 'Cantidad Total', 'Clientes con cruz', 'N.º de Pedido(s)', 'Vendedor(es)', 'Cant. Clientes', 'Desglose', 'Estado'].map(esc).join(';'),
       ...consolidatedRows.map((r, i) => [
-        i + 1, r.displayName, r.totalQty, r.clientsCsv, r.clientCount, r.clientBreakdown, 'Con cruz / No encontrado',
+        i + 1, r.code || '', r.displayName, r.totalQty, r.clientsCsv, r.ordersCsv, r.sellersCsv, r.clientCount, r.clientBreakdown, 'Con cruz / No encontrado',
       ].map(esc).join(';')),
     ];
     const blob = new Blob(['\uFEFF' + csvLines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
