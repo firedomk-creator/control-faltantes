@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1d4ed8" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Faltantes" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <title>Control de Faltantes — OCR automático a Excel</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script defer src="ocr-engine.js"></script>
+  <script defer src="xlsx-export.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div>
+        <h1>Control de Faltantes — Artículos con Cruz</h1>
+        <p class="subtitle">OCR automático en español · detecta cliente en negrita (sup. izq.) y marcas de cruz al final de línea</p>
+      </div>
+      <div class="toolbar">
+        <button id="btnExport" type="button" class="primary">Descargar Excel (.xlsx)</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="kpis" aria-label="Totales">
+      <div class="kpi"><small>Artículos únicos con cruz</small><strong id="kpiUnique">0</strong></div>
+      <div class="kpi"><small>Cantidad total acumulada</small><strong id="kpiTotalQty">0</strong></div>
+      <div class="kpi"><small>Clientes con cruz</small><strong id="kpiClients">0</strong></div>
+      <div class="kpi"><small>Documentos guardados</small><strong id="kpiDocs">0</strong></div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <div class="row-between">
+          <strong>1. Foto del documento</strong>
+          <div class="toolbar">
+            <label for="photoInput" class="btn primary">
+              Tomar foto
+              <input id="photoInput" type="file" accept="image/*" capture="environment" class="sr-only" />
+            </label>
+            <label for="galleryInput" class="btn">
+              Galería
+              <input id="galleryInput" type="file" accept="image/*" class="sr-only" />
+            </label>
+          </div>
+        </div>
+
+        <div id="progressWrap" class="progress-wrap hidden">
+          <div id="progressText">Preparando...</div>
+          <div class="progress-bar"><div id="progressFill"></div></div>
+        </div>
+
+        <div class="preview-box">
+          <p id="previewHint" class="muted">Aquí verás el documento con el recuadro azul (cliente) y rojo (líneas con cruz).</p>
+          <canvas id="previewCanvas" class="hidden"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row-between" style="margin-bottom: 10px;">
+          <strong>2. Revisar transcripción</strong>
+          <button id="btnAddLine" type="button">+ Agregar línea</button>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 1.5fr 1fr; gap:8px; margin-bottom:8px;">
+          <input id="clientInput" type="text" placeholder="Cliente (en negrita · sup. izq.)" />
+          <input id="dateInput" type="date" />
+        </div>
+        <input id="labelInput" type="text" placeholder="N.º de remito / pedido (opcional)" style="margin-bottom:12px;" />
+
+        <div id="draftLines"></div>
+
+        <div class="row-between" style="margin-top: 12px;">
+          <span class="muted">Solo las líneas con ✕ se suman al Excel</span>
+          <button id="btnSaveOrder" type="button" class="primary">Sumar al Excel de faltantes</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="row-between">
+        <div>
+          <strong>Artículos con cruz o no encontrado</strong>
+          <div class="muted">Suma automáticamente cantidades y nombres de clientes si se repite un artículo.</div>
+        </div>
+        <div class="toolbar">
+          <input id="searchInput" type="search" placeholder="Buscar artículo o cliente..." style="width:220px;" />
+          <button id="btnClearAll" type="button" class="danger">Borrar todo</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="num">#</th>
+              <th>Artículo</th>
+              <th class="num">Cantidad Total</th>
+              <th>Clientes</th>
+              <th>Desglose por cliente</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
