@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Faltantes" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <title>Control de Faltantes — OCR automático a Excel</title>
+  <title>Control de Faltantes — OCR por zonas a Excel</title>
   <link rel="stylesheet" href="styles.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -20,7 +20,7 @@
     <div class="header-inner">
       <div>
         <h1>Control de Faltantes — Artículos con Cruz</h1>
-        <p class="subtitle">OCR automático en español · detecta cliente en negrita (sup. izq.) y marcas de cruz al final de línea</p>
+        <p class="subtitle">Zonas exactas: Cliente (amarillo) · Vendedor (azul) · N.º Pedido (verde) · Cruces (área roja)</p>
       </div>
       <div class="toolbar">
         <button id="btnExport" type="button" class="primary">Descargar Excel (.xlsx)</button>
@@ -33,13 +33,13 @@
       <div class="kpi"><small>Artículos únicos con cruz</small><strong id="kpiUnique">0</strong></div>
       <div class="kpi"><small>Cantidad total acumulada</small><strong id="kpiTotalQty">0</strong></div>
       <div class="kpi"><small>Clientes con cruz</small><strong id="kpiClients">0</strong></div>
-      <div class="kpi"><small>Documentos guardados</small><strong id="kpiDocs">0</strong></div>
+      <div class="kpi"><small>Pedidos guardados</small><strong id="kpiDocs">0</strong></div>
     </section>
 
     <section class="grid-2">
       <div class="card">
         <div class="row-between">
-          <strong>1. Foto del documento</strong>
+          <strong>1. Foto del pedido</strong>
           <div class="toolbar">
             <label for="photoInput" class="btn primary">
               Tomar foto
@@ -49,6 +49,37 @@
               Galería
               <input id="galleryInput" type="file" accept="image/*" class="sr-only" />
             </label>
+            <button id="btnDemo" type="button">Ejemplo</button>
+            <button id="btnToggleCalib" type="button">Calibrar</button>
+          </div>
+        </div>
+
+        <div class="legend">
+          <span class="legend-item"><span class="dot yellow"></span>Cliente</span>
+          <span class="legend-item"><span class="dot blue"></span>Vendedor</span>
+          <span class="legend-item"><span class="dot green"></span>N.º Pedido</span>
+          <span class="legend-item"><span class="dot red"></span>Área de cruces (Real / Stock / Ubicación)</span>
+        </div>
+
+        <div id="calibPanel" class="calib-panel hidden">
+          <label class="calib-row">
+            <div><span>Ajuste horizontal (X)</span><span id="lblOffsetX">0%</span></div>
+            <input id="rngOffsetX" type="range" min="-15" max="15" value="0" />
+          </label>
+          <label class="calib-row">
+            <div><span>Ajuste vertical (Y)</span><span id="lblOffsetY">0%</span></div>
+            <input id="rngOffsetY" type="range" min="-15" max="15" value="0" />
+          </label>
+          <label class="calib-row">
+            <div><span>Inicio área roja (der.)</span><span id="lblRedStart">67%</span></div>
+            <input id="rngRedStart" type="range" min="55" max="82" value="67" />
+          </label>
+          <label class="calib-row">
+            <div><span>Sensibilidad de cruz</span><span id="lblSens">55%</span></div>
+            <input id="rngSens" type="range" min="20" max="90" value="55" />
+          </label>
+          <div style="grid-column: 1 / -1; display:flex; justify-content:flex-end;">
+            <button id="btnReocr" type="button" disabled>Re-leer con estas zonas</button>
           </div>
         </div>
 
@@ -58,27 +89,45 @@
         </div>
 
         <div class="preview-box">
-          <p id="previewHint" class="muted">Aquí verás el documento con el recuadro azul (cliente) y rojo (líneas con cruz).</p>
+          <p id="previewHint" class="muted" style="padding:16px;text-align:center;">
+            Saca una foto al pedido o toca <strong>Ejemplo</strong>. Toca cualquier renglón en la imagen para marcar o desmarcar su cruz.
+          </p>
           <canvas id="previewCanvas" class="hidden"></canvas>
         </div>
       </div>
 
       <div class="card">
         <div class="row-between" style="margin-bottom: 10px;">
-          <strong>2. Revisar transcripción</strong>
-          <button id="btnAddLine" type="button">+ Agregar línea</button>
+          <strong>2. Datos del pedido y artículos</strong>
+          <button id="btnAddLine" type="button">+ Artículo</button>
         </div>
 
-        <div style="display:grid; grid-template-columns: 1.5fr 1fr; gap:8px; margin-bottom:8px;">
-          <input id="clientInput" type="text" placeholder="Cliente (en negrita · sup. izq.)" />
-          <input id="dateInput" type="date" />
+        <div class="meta-grid">
+          <div class="meta-card yellow">
+            <label for="clientInput">Cliente (sector amarillo)</label>
+            <img id="cropClient" class="crop-img hidden" alt="Recorte cliente" />
+            <input id="clientInput" type="text" placeholder="Nombre del cliente" />
+          </div>
+          <div class="meta-card blue">
+            <label for="sellerInput">Vendedor (sector azul)</label>
+            <img id="cropSeller" class="crop-img hidden" alt="Recorte vendedor" />
+            <input id="sellerInput" type="text" placeholder="Nombre del vendedor" />
+          </div>
+          <div class="meta-card green">
+            <label for="orderInput">N.º de pedido (sector verde)</label>
+            <img id="cropOrder" class="crop-img hidden" alt="Recorte número de pedido" />
+            <input id="orderInput" type="text" placeholder="Ej: PED-004821" />
+          </div>
+          <div class="meta-card">
+            <label for="dateInput">Fecha</label>
+            <input id="dateInput" type="date" />
+          </div>
         </div>
-        <input id="labelInput" type="text" placeholder="N.º de remito / pedido (opcional)" style="margin-bottom:12px;" />
 
         <div id="draftLines"></div>
 
         <div class="row-between" style="margin-top: 12px;">
-          <span class="muted">Solo las líneas con ✕ se suman al Excel</span>
+          <span class="muted">Solo líneas con ✕ pasan al Excel</span>
           <button id="btnSaveOrder" type="button" class="primary">Sumar al Excel de faltantes</button>
         </div>
       </div>
@@ -88,10 +137,10 @@
       <div class="row-between">
         <div>
           <strong>Artículos con cruz o no encontrado</strong>
-          <div class="muted">Suma automáticamente cantidades y nombres de clientes si se repite un artículo.</div>
+          <div class="muted">Agrupa por Código (o descripción), suma cantidades y añade Cliente, N.º de Pedido y Vendedor.</div>
         </div>
         <div class="toolbar">
-          <input id="searchInput" type="search" placeholder="Buscar artículo o cliente..." style="width:220px;" />
+          <input id="searchInput" type="search" placeholder="Buscar código, artículo, cliente, pedido..." style="width:240px;" />
           <button id="btnClearAll" type="button" class="danger">Borrar todo</button>
         </div>
       </div>
@@ -101,16 +150,22 @@
           <thead>
             <tr>
               <th class="num">#</th>
+              <th>Código</th>
               <th>Artículo</th>
-              <th class="num">Cantidad Total</th>
+              <th class="num">Cant. Total</th>
               <th>Clientes</th>
-              <th>Desglose por cliente</th>
-              <th>Estado</th>
+              <th>Pedido(s) / Vendedor(es)</th>
+              <th>Desglose</th>
             </tr>
           </thead>
           <tbody id="tableBody"></tbody>
         </table>
       </div>
+    </section>
+
+    <section class="card">
+      <strong>Historial de pedidos guardados</strong>
+      <div id="historyList" class="history-grid"></div>
     </section>
   </main>
 </body>
